@@ -41,6 +41,8 @@ class ProcessingResult:
     srt_text: str
     json_text: str
     output_files: dict[str, Path]
+    corrected_text: str | None = None
+    corrected_timestamped_text: str | None = None
     warnings: list[str] = field(default_factory=list)
     diarization_enabled: bool = False
 
@@ -60,6 +62,8 @@ class ProcessingResult:
             "plain_text": self.plain_text,
             "timestamped_text": self.timestamped_text,
             "srt_text": self.srt_text,
+            "corrected_text": self.corrected_text,
+            "corrected_timestamped_text": self.corrected_timestamped_text,
             "warnings": self.warnings,
             "diarization_enabled": self.diarization_enabled,
         }

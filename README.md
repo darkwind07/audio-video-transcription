@@ -2,6 +2,10 @@
 
 Free local transcription for Windows, built with Python, Streamlit, `faster-whisper`, and optional `pyannote.audio` speaker diarization.
 
+## How to launch
+.\.venv\Scripts\Activate.ps1
+python -m streamlit run app.py
+
 ## Full project tree
 
 ```text

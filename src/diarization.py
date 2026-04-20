@@ -46,6 +46,7 @@ def run_diarization(
     progress_callback(0.72, "Loading diarization pipeline...")
 
     import torch
+    import soundfile as sf
     from pyannote.audio import Pipeline
 
     pipeline = Pipeline.from_pretrained(
@@ -67,7 +68,12 @@ def run_diarization(
         diarization_kwargs["max_speakers"] = max_speakers
 
     progress_callback(0.78, "Running speaker diarization...")
-    output = pipeline(str(audio_path), **diarization_kwargs)
+    waveform, sample_rate = sf.read(str(audio_path), always_2d=True)
+    waveform_tensor = torch.from_numpy(waveform.T).float()
+    output = pipeline(
+        {"waveform": waveform_tensor, "sample_rate": sample_rate},
+        **diarization_kwargs,
+    )
 
     annotation = getattr(output, "exclusive_speaker_diarization", None) or getattr(
         output, "speaker_diarization", output

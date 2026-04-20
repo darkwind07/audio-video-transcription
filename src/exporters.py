@@ -17,9 +17,21 @@ def export_result(result: ProcessingResult) -> dict[str, Path]:
     srt_path.write_text(result.srt_text, encoding="utf-8")
     json_path.write_text(json.dumps(result.as_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
 
-    return {
+    output_files = {
         "plain_text": plain_text_path,
         "timestamped_text": timestamped_path,
         "srt": srt_path,
         "json": json_path,
     }
+
+    if result.corrected_text is not None:
+        corrected_text_path = result.output_directory / "corrected.txt"
+        corrected_text_path.write_text(result.corrected_text, encoding="utf-8")
+        output_files["corrected_text"] = corrected_text_path
+
+    if result.corrected_timestamped_text is not None:
+        corrected_timestamped_path = result.output_directory / "corrected_timestamped.txt"
+        corrected_timestamped_path.write_text(result.corrected_timestamped_text, encoding="utf-8")
+        output_files["corrected_timestamped_text"] = corrected_timestamped_path
+
+    return output_files

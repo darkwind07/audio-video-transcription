@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from src.models import SpeakerTurn, TranscriptSegment
 
 
@@ -78,3 +80,102 @@ def build_srt(segments: list[TranscriptSegment]) -> str:
             )
         )
     return "\n\n".join(blocks).strip()
+
+
+def parse_glossary_text(glossary_text: str | None) -> tuple[list[tuple[str, str]], list[str]]:
+    if not glossary_text:
+        return [], []
+
+    rules: list[tuple[str, str]] = []
+    warnings: list[str] = []
+
+    for index, raw_line in enumerate(glossary_text.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line:
+            continue
+
+        if "=>" not in line:
+            warnings.append(
+                f"Glossary line {index} was ignored because it does not use `source => target` format."
+            )
+            continue
+
+        source, target = [part.strip() for part in line.split("=>", 1)]
+        if not source or not target:
+            warnings.append(
+                f"Glossary line {index} was ignored because the source or target was empty."
+            )
+            continue
+
+        rules.append((source, target))
+
+    rules.sort(key=lambda item: len(item[0]), reverse=True)
+    return rules, warnings
+
+
+def _apply_glossary(text: str, glossary_rules: list[tuple[str, str]]) -> str:
+    updated = text
+    for source, target in glossary_rules:
+        if re.fullmatch(r"[\w-]+(?:\s+[\w-]+)*", source):
+            pattern = re.compile(rf"\b{re.escape(source)}\b", flags=re.IGNORECASE)
+            updated = pattern.sub(target, updated)
+        else:
+            updated = updated.replace(source, target)
+    return updated
+
+
+def _build_speaker_name_map(segments: list[TranscriptSegment]) -> dict[str, str]:
+    label_map: dict[str, str] = {}
+    speaker_index = 1
+
+    for segment in segments:
+        if not segment.speaker:
+            continue
+        if segment.speaker not in label_map:
+            label_map[segment.speaker] = f"Speaker {speaker_index}"
+            speaker_index += 1
+
+    return label_map
+
+
+def build_corrected_text(
+    segments: list[TranscriptSegment], glossary_rules: list[tuple[str, str]]
+) -> str | None:
+    speaker_name_map = _build_speaker_name_map(segments)
+    has_speaker_labels = bool(speaker_name_map)
+    has_glossary = bool(glossary_rules)
+
+    if not has_speaker_labels and not has_glossary:
+        return None
+
+    lines: list[str] = []
+    for segment in segments:
+        corrected_text = _apply_glossary(segment.text, glossary_rules)
+        if segment.speaker and segment.speaker in speaker_name_map:
+            lines.append(f"{speaker_name_map[segment.speaker]}: {corrected_text}")
+        else:
+            lines.append(corrected_text)
+
+    return "\n".join(line for line in lines if line).strip()
+
+
+def build_corrected_timestamped_text(
+    segments: list[TranscriptSegment], glossary_rules: list[tuple[str, str]]
+) -> str | None:
+    speaker_name_map = _build_speaker_name_map(segments)
+    has_speaker_labels = bool(speaker_name_map)
+    has_glossary = bool(glossary_rules)
+
+    if not has_speaker_labels and not has_glossary:
+        return None
+
+    lines: list[str] = []
+    for segment in segments:
+        corrected_text = _apply_glossary(segment.text, glossary_rules)
+        timestamp = _format_timestamp(segment.start)
+        if segment.speaker and segment.speaker in speaker_name_map:
+            lines.append(f"[{timestamp}] {speaker_name_map[segment.speaker]}: {corrected_text}")
+        else:
+            lines.append(f"[{timestamp}] {corrected_text}")
+
+    return "\n".join(line for line in lines if line).strip()

@@ -10,7 +10,15 @@ from src.diarization import check_diarization_requirements, run_diarization
 from src.exporters import export_result
 from src.file_handler import build_output_directory
 from src.models import ProcessingResult
-from src.postprocessing import assign_speakers, build_plain_text, build_srt, build_timestamped_text
+from src.postprocessing import (
+    assign_speakers,
+    build_corrected_text,
+    build_corrected_timestamped_text,
+    build_plain_text,
+    build_srt,
+    build_timestamped_text,
+    parse_glossary_text,
+)
 from src.transcription import transcribe_audio
 
 
@@ -24,6 +32,7 @@ class AppSettings:
     hf_token: str | None = None
     min_speakers: int | None = 1
     max_speakers: int | None = 4
+    glossary_text: str | None = None
 
 
 def _default_progress_callback(progress_value: float, message: str) -> None:
@@ -42,6 +51,8 @@ def process_file(
     callback(0.05, f"Preparing {input_path.name}...")
     per_file_output_dir = build_output_directory(output_dir, input_path)
     wav_path = per_file_output_dir / "audio.wav"
+    glossary_rules, glossary_warnings = parse_glossary_text(settings.glossary_text)
+    warnings.extend(glossary_warnings)
 
     callback(0.12, "Extracting audio...")
     extract_audio_to_wav(input_path, wav_path, sample_rate=DEFAULT_SAMPLE_RATE)
@@ -85,6 +96,8 @@ def process_file(
     plain_text = build_plain_text(segments)
     timestamped_text = build_timestamped_text(segments)
     srt_text = build_srt(segments)
+    corrected_text = build_corrected_text(segments, glossary_rules)
+    corrected_timestamped_text = build_corrected_timestamped_text(segments, glossary_rules)
 
     result = ProcessingResult(
         input_file=input_path,
@@ -95,12 +108,16 @@ def process_file(
         plain_text=plain_text,
         timestamped_text=timestamped_text,
         srt_text=srt_text,
+        corrected_text=corrected_text,
+        corrected_timestamped_text=corrected_timestamped_text,
         json_text=json.dumps(
             {
                 "input_file": str(input_path),
                 "detected_language": detected_language,
                 "segments": [segment.__dict__ for segment in segments],
                 "diarization": [turn.__dict__ for turn in diarization],
+                "corrected_text": corrected_text,
+                "corrected_timestamped_text": corrected_timestamped_text,
             },
             indent=2,
             ensure_ascii=False,
